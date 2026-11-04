@@ -226,6 +226,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                         autocorrect: false,
                         enableSuggestions: false,
                         keyboardType: TextInputType.visiblePassword,
+                        textDirection: TextDirection.ltr,
                         // keyboardType: TextInputType.number,
                         onChanged: (String text) {
                           _idController.id = text;

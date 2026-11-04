@@ -363,7 +363,7 @@ class AutocompletePeerTileState extends State<AutocompletePeerTile> {
                                                     Expanded(
                                                         child: Text(
                                                       widget.peer.alias.isEmpty
-                                                          ? formatID(
+                                                          ? formatIDForDisplay(
                                                               widget.peer.id)
                                                           : widget.peer.alias,
                                                       overflow:

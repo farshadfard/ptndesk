@@ -55,6 +55,9 @@ String formatID(String id) {
   return newID + suffix;
 }
 
+// The leading LRM keeps RTL locales from reversing the digit groups.
+String formatIDForDisplay(String id) => '\u200E${formatID(id)}';
+
 String trimID(String id) {
   return id.replaceAll(' ', '');
 }
