@@ -767,6 +767,27 @@ LExit:
     return WcaFinalize(er);
 }
 
+static bool IsNativeRustDeskInstalled()
+{
+    HKEY hKey = NULL;
+    LPCWSTR keys[] = {
+        L"Software\\RustDesk\\InstallState\\RustDesk",
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RustDesk",
+    };
+    for (LPCWSTR subKey : keys) {
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, KEY_READ | KEY_WOW64_64KEY, &hKey) == ERROR_SUCCESS ||
+            RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, KEY_READ | KEY_WOW64_32KEY, &hKey) == ERROR_SUCCESS) {
+            RegCloseKey(hKey);
+            return true;
+        }
+    }
+    SERVICE_STATUS_PROCESS svcStatus = { 0 };
+    if (QueryServiceStatusExW(L"RustDesk", &svcStatus)) {
+        return true;
+    }
+    return false;
+}
+
 UINT __stdcall RemoveAmyuniIdd(
     __in MSIHANDLE hInstall)
 {
@@ -790,6 +811,11 @@ UINT __stdcall RemoveAmyuniIdd(
 
     hr = WcaInitialize(hInstall, "RemoveAmyuniIdd");
     ExitOnFailure(hr, "Failed to initialize");
+
+    if (IsNativeRustDeskInstalled()) {
+        WcaLog(LOGMSG_STANDARD, "Native RustDesk is installed, skipping shared usbmmidd driver removal.");
+        goto LExit;
+    }
 
     UninstallDriver(L"usbmmidd", rebootRequired);
 

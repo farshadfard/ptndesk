@@ -1736,37 +1736,39 @@ jobs:
             export CARGO_INCREMENTAL=0
             export DEB_ARCH=${{ matrix.job.deb_arch }}
             python3 ./build.py --flutter --skip-cargo
-            for name in rustdesk*??.deb; do
+            for name in ptndesk*??.deb; do
               mv "$name" "${name%%.deb}-${{ matrix.job.arch }}.deb"
             done
 
-            # rpm package
-            echo -e "start packaging fedora package"
-            pushd /workspace
-            case ${{ matrix.job.arch }} in
-              aarch64)
-                sed -i "s/linux\/x64/linux\/arm64/g" ./res/rpm-flutter.spec
-                ;;
-            esac
-            HBB=`pwd` rpmbuild ./res/rpm-flutter.spec -bb
-            pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
-            for name in rustdesk*??.rpm; do
-                mv "$name" /workspace/"${name%%.rpm}.rpm"
-            done
+            if [[ "${{ inputs.windows-only }}" != "true" ]]; then
+              # rpm package
+              echo -e "start packaging fedora package"
+              pushd /workspace
+              case ${{ matrix.job.arch }} in
+                aarch64)
+                  sed -i "s/linux\/x64/linux\/arm64/g" ./res/rpm-flutter.spec
+                  ;;
+              esac
+              HBB=`pwd` rpmbuild ./res/rpm-flutter.spec -bb
+              pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
+              for name in rustdesk*??.rpm; do
+                  mv "$name" /workspace/"${name%%.rpm}.rpm"
+              done
 
-            # rpm suse package
-            echo -e "start packaging suse package"
-            pushd /workspace
-            case ${{ matrix.job.arch }} in
-              aarch64)
-                sed -i "s/linux\/x64/linux\/arm64/g" ./res/rpm-flutter-suse.spec
-                ;;
-            esac
-            HBB=`pwd` rpmbuild ./res/rpm-flutter-suse.spec -bb
-            pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
-            for name in rustdesk*??.rpm; do
-                mv "$name" /workspace/"${name%%.rpm}-suse.rpm"
-            done
+              # rpm suse package
+              echo -e "start packaging suse package"
+              pushd /workspace
+              case ${{ matrix.job.arch }} in
+                aarch64)
+                  sed -i "s/linux\/x64/linux\/arm64/g" ./res/rpm-flutter-suse.spec
+                  ;;
+              esac
+              HBB=`pwd` rpmbuild ./res/rpm-flutter-suse.spec -bb
+              pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
+              for name in rustdesk*??.rpm; do
+                  mv "$name" /workspace/"${name%%.rpm}-suse.rpm"
+              done
+            fi
 
       - name: Publish debian/rpm package
         if: env.UPLOAD_ARTIFACT == 'true' && !inputs.windows-only
@@ -1775,12 +1777,8 @@ jobs:
           prerelease: true
           tag_name: ${{ env.TAG_NAME }}
           files: |
-            rustdesk-*.deb
+            ptndesk-*.deb
             rustdesk-*.rpm
-
-      - name: Name the PTNDesk deb
-        if: env.UPLOAD_ARTIFACT == 'true' && inputs.windows-only
-        run: cp rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb ptndesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
 
       - name: Publish PTNDesk deb
         if: env.UPLOAD_ARTIFACT == 'true' && inputs.windows-only
@@ -1795,8 +1793,8 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: env.UPLOAD_ARTIFACT == 'true'
         with:
-          name: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
-          path: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
+          name: ptndesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
+          path: ptndesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
 
       # only x86_64 for arch since we can not find newest arm64 docker image to build
       # old arch image does not make sense for arch since it is "arch" which always update to date

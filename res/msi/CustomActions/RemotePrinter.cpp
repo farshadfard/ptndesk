@@ -406,6 +406,24 @@ namespace RemotePrinter
         }
     }
 
+    BOOL isAnyOtherPrinterUsingDriver(LPCWSTR driverName, LPCWSTR excludePrinter)
+    {
+        auto onData = [driverName, excludePrinter](const PRINTER_INFO_2W &info)
+        {
+            if (info.pDriverName != NULL && info.pPrinterName != NULL &&
+                isNameEqual(driverName, info.pDriverName) == TRUE &&
+                isNameEqual(excludePrinter, info.pPrinterName) == FALSE)
+            {
+                return std::shared_ptr<BOOL>(new BOOL(TRUE));
+            }
+            return std::shared_ptr<BOOL>(nullptr);
+        };
+        auto onNoData = []()
+        { return nullptr; };
+        auto res = commonEnum<PRINTER_INFO_2W, BOOL>(L"EnumPrintersW", enumLocalPrinter, 2, onData, onNoData);
+        return (res != nullptr && *res == TRUE) ? TRUE : FALSE;
+    }
+
     BOOL addPrinter(LPCWSTR name, LPCWSTR driver, LPCWSTR port)
     {
         PRINTER_INFO_2W printerInfo = {0};
@@ -488,22 +506,33 @@ namespace RemotePrinter
             WcaLog(LOGMSG_STANDARD, "Local port added successfully\n");
         }
 
+        const BOOL sharedDriverInUse = isAnyOtherPrinterUsingDriver(RD_PRINTER_DRIVER_NAME, RD_PRINTER_NAME);
         if (getInstalledDriverVersion(RD_PRINTER_DRIVER_NAME) > 0)
         {
             deletePrinter(RD_PRINTER_NAME);
-            if (FALSE == uninstallDriver(RD_PRINTER_DRIVER_NAME))
+            if (!sharedDriverInUse)
             {
-                WcaLog(LOGMSG_STANDARD, "Failed to uninstall previous printer driver, error (%d)\n", GetLastError());
+                if (FALSE == uninstallDriver(RD_PRINTER_DRIVER_NAME))
+                {
+                    WcaLog(LOGMSG_STANDARD, "Failed to uninstall previous printer driver, error (%d)\n", GetLastError());
+                }
+            }
+            else
+            {
+                WcaLog(LOGMSG_STANDARD, "Keeping shared printer driver in use by another printer\n");
             }
         }
 
-        if (FALSE == installDriver(RD_PRINTER_DRIVER_NAME, infFile.c_str()))
+        if (!sharedDriverInUse || getInstalledDriverVersion(RD_PRINTER_DRIVER_NAME) == 0)
         {
-            WcaLog(LOGMSG_STANDARD, "Driver installation failed, still try to add the printer\n");
-        }
-        else
-        {
-            WcaLog(LOGMSG_STANDARD, "Driver installed successfully\n");
+            if (FALSE == installDriver(RD_PRINTER_DRIVER_NAME, infFile.c_str()))
+            {
+                WcaLog(LOGMSG_STANDARD, "Driver installation failed, still try to add the printer\n");
+            }
+            else
+            {
+                WcaLog(LOGMSG_STANDARD, "Driver installed successfully\n");
+            }
         }
 
         if (FALSE == addPrinter(RD_PRINTER_NAME, RD_PRINTER_DRIVER_NAME, RD_PRINTER_PORT))
@@ -522,8 +551,15 @@ namespace RemotePrinter
 
         deletePrinter(printerName.c_str());
         WcaLog(LOGMSG_STANDARD, "Deleted the printer\n");
-        uninstallDriver(RD_PRINTER_DRIVER_NAME);
-        WcaLog(LOGMSG_STANDARD, "Uninstalled the printer driver\n");
+        if (!isAnyOtherPrinterUsingDriver(RD_PRINTER_DRIVER_NAME, printerName.c_str()))
+        {
+            uninstallDriver(RD_PRINTER_DRIVER_NAME);
+            WcaLog(LOGMSG_STANDARD, "Uninstalled the printer driver\n");
+        }
+        else
+        {
+            WcaLog(LOGMSG_STANDARD, "Kept shared printer driver in use by another printer\n");
+        }
         checkDeleteLocalPort(printerName.c_str());
         WcaLog(LOGMSG_STANDARD, "Deleted the local port\n");
     }

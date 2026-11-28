@@ -1,7 +1,7 @@
 use super::{
     driver::{get_installed_driver_version, install_driver, uninstall_driver},
     port::{check_add_local_port, check_delete_local_port},
-    printer::{add_printer, delete_printer},
+    printer::{add_printer, delete_printer, is_driver_used_by_other_printer},
 };
 use hbb_common::{allow_err, bail, lazy_static, log, ResultType};
 use std::{path::PathBuf, sync::Mutex};
@@ -63,8 +63,14 @@ pub fn install_update_printer(app_name: &str) -> ResultType<()> {
     let should_install_driver = match get_installed_driver_version(&rd_printer_driver_name)? {
         Some(_version) => {
             delete_printer(&rd_printer_name)?;
-            allow_err!(uninstall_driver(&rd_printer_driver_name));
-            true
+            if is_driver_used_by_other_printer(&rd_printer_driver_name, &rd_printer_name)
+                .unwrap_or(true)
+            {
+                false
+            } else {
+                allow_err!(uninstall_driver(&rd_printer_driver_name));
+                true
+            }
         }
         None => true,
     };
@@ -89,6 +95,8 @@ pub fn uninstall_printer(app_name: &str) {
     let _lock = SETUP_MTX.lock().unwrap();
 
     allow_err!(delete_printer(&rd_printer_name));
-    allow_err!(uninstall_driver(&rd_printer_driver_name));
+    if !is_driver_used_by_other_printer(&rd_printer_driver_name, &rd_printer_name).unwrap_or(true) {
+        allow_err!(uninstall_driver(&rd_printer_driver_name));
+    }
     allow_err!(check_delete_local_port(&rd_printer_port));
 }

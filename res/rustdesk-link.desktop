@@ -1,11 +1,11 @@
 [Desktop Entry]
-Name=RustDesk
+Name=PTNDesk
 NoDisplay=true
-MimeType=x-scheme-handler/rustdesk;
-TryExec=rustdesk
-Exec=rustdesk %u
-Icon=rustdesk
+MimeType=x-scheme-handler/ptndesk;
+TryExec=ptndesk
+Exec=ptndesk %u
+Icon=ptndesk
 Terminal=false
 Type=Application
 StartupNotify=false
-StartupWMClass=rustdesk
+StartupWMClass=ptndesk

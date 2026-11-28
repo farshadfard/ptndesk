@@ -75,6 +75,30 @@ pub fn get_printer_installed_on_port(port: &PCWSTR) -> ResultType<Option<Vec<u16
     )
 }
 
+pub fn is_driver_used_by_other_printer(
+    driver: &PCWSTR,
+    exclude_printer: &PCWSTR,
+) -> ResultType<bool> {
+    let r = common_enum(
+        "EnumPrintersW",
+        enum_local_printer,
+        2,
+        |info: &PRINTER_INFO_2W| {
+            if !info.pDriverName.is_null()
+                && is_name_equal(driver, info.pDriverName)
+                && (info.pPrinterName.is_null()
+                    || !is_name_equal(exclude_printer, info.pPrinterName))
+            {
+                Some(true)
+            } else {
+                None
+            }
+        },
+        || None,
+    )?;
+    Ok(r.unwrap_or(false))
+}
+
 pub fn add_printer(name: &PCWSTR, driver: &PCWSTR, port: &PCWSTR) -> ResultType<()> {
     let mut printer_info = PRINTER_INFO_2W {
         pServerName: null_mut(),
